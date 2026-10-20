@@ -1,0 +1,17 @@
+#!name = Claude GPT Router
+#!desc = Claude Code 的 GPT 子代理请求转给本机 CLIProxyAPI，其余直连 Anthropic，保留 Remote Control
+#!author = noahhhi
+#!homepage = https://github.com/noahhhi/loon-plugin/tree/main/ClaudeGPTRouter
+#!tag = Claude Code
+#!date = 2026-10-20
+
+[Argument]
+upstream = input,"http://127.0.0.1:8000",type=string,tag=CLIProxyAPI 地址,desc=GPT 请求的转发目标
+prefixes = input,"gpt-",type=string,tag=模型前缀,desc=逗号分隔，模型名以这些前缀开头的请求会被转发
+enabled = switch,true,type=boolean,tag=启用
+
+[Script]
+request if ${url} ~= /^https:\/\/api\.anthropic\.com\/v1\/messages(\/count_tokens)?(\?.*)?$/ && ${request.method} == "POST" then script("https://raw.githubusercontent.com/noahhhi/loon-plugin/main/ClaudeGPTRouter/claude-gpt-router.js", {${upstream}, ${prefixes}}) with enable=${enabled}, requires_body=true, timeout=10, tag="Claude GPT Router"
+
+[Mitm]
+hostname = api.anthropic.com
