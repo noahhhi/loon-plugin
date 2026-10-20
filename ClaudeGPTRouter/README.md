@@ -5,7 +5,7 @@ Loon 插件。让 Claude Code 在**不设置 `ANTHROPIC_BASE_URL`** 的情况下
 Claude Code 2.1.196 起，只要 `ANTHROPIC_BASE_URL` 指向非 `api.anthropic.com` 的地址（包括 127.0.0.1），就会关闭 Remote Control。本插件改在 Loon 里分流：
 
 - MITM `api.anthropic.com`，只检查 `POST /v1/messages` 和 `/v1/messages/count_tokens`
-- 请求体里 `model` 以指定前缀（默认 `gpt-`）开头 → 改发到 CLIProxyAPI（默认 `http://127.0.0.1:8000`），去掉 Anthropic 的 OAuth 令牌
+- 请求体里 `model` 以指定前缀（默认 `gpt-`）开头 → 脚本返回 307，Claude Code 自行重发到 CLIProxyAPI（默认 `http://127.0.0.1:8000`）；跨域重定向时客户端会去掉 Authorization
 - 其他请求原样放行
 
 ## 安装
@@ -14,7 +14,7 @@ Claude Code 2.1.196 起，只要 `ANTHROPIC_BASE_URL` 指向非 `api.anthropic.c
 https://raw.githubusercontent.com/noahhhi/loon-plugin/main/ClaudeGPTRouter/ClaudeGPTRouter.plugin
 ```
 
-前提：Loon 开启 MITM，且 Loon 的 CA 证书已在 macOS 钥匙串中设为信任（Claude Code 默认读取系统证书库）。
+前提：Loon 开启 MITM，CA 证书须为 X.509 v3 且含 `CA:TRUE`（2019 年的旧 Quantumult 证书不行），并在 Claude Code 的 `NODE_EXTRA_CA_CERTS` 中指向该 CA 的 PEM。
 
 ## 参数
 

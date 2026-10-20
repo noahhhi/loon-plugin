@@ -7,6 +7,7 @@
  *
  * 性能：请求体以二进制交给脚本（binary_body_mode），只解码开头 4KB 找 model，
  * 不把几 MB 的请求体整体转成字符串或 JSON.parse；放行时不回传 body。
+ * GPT 请求由脚本直接返回 307 重定向到 CLIProxyAPI，无需本地中转服务。
  */
 const HEAD_BYTES = 4096;
 const args = typeof $argument === "object" && $argument ? $argument : {};
@@ -47,14 +48,10 @@ const model = modelOf($request.body);
 if (!prefixes.some((p) => model.startsWith(p))) {
   $done({});
 } else {
-  const path = $request.url.replace(/^https:\/\/api\.anthropic\.com/i, "");
-  const headers = {};
-  for (const k of Object.keys($request.headers || {})) {
-    // 不把 Anthropic 的 OAuth 令牌和账号信息交给 CLIProxyAPI
-    if (/^(:|host$|authorization$|x-api-key$|cookie$|anthropic-organization|anthropic-workspace)/i.test(k)) continue;
-    headers[k] = $request.headers[k];
-  }
-  headers["Host"] = upstream.replace(/^https?:\/\//i, "");
-  console.log(`[Claude GPT Router] ${model} -> ${upstream}${path}`);
-  $done({ url: upstream + path, headers, policy: "DIRECT" });
+  // Loon 改写后的请求仍以 TLS 连上游，无法直连明文的 CLIProxyAPI，
+  // 所以返回 307 让 Claude Code 自己重发：307 保留方法和请求体，流式响应不经过 Loon，
+  // 且跨域重定向时客户端会去掉 Authorization，Claude 令牌不会发给 CLIProxyAPI。
+  const location = upstream + $request.url.replace(/^https:\/\/api\.anthropic\.com/i, "");
+  console.log(`[Claude GPT Router] ${model} -> 307 ${location}`);
+  $done({ response: { status: 307, headers: { Location: location, "Content-Length": "0" }, body: "" } });
 }
